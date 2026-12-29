@@ -3,93 +3,161 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gold Forex Trading Bot</title>
 <style>
 body {
-  background: #101820;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  padding: 20px;
+  background:#101820;color:white;
+  font-family:Arial,sans-serif;
+  padding:15px;margin:0;
 }
 .container {
-  max-width: 500px;
-  margin: auto;
-  background: #1c2935;
-  padding: 20px;
-  border-radius: 15px;
+  max-width:520px;margin:auto;
+  background:#1c2935;padding:20px;
+  border-radius:15px;
 }
-h1 { color: #f5c542; }
-button, select, input {
-  padding: 12px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
+h1 {color:#f5c542;text-align:center}
+h3 {color:#f5c542}
+input,select,button {
+  width:100%;box-sizing:border-box;
+  padding:13px;margin:7px 0;
+  border:0;border-radius:8px;font-size:16px;
 }
-button {
-  background: #f5c542;
-  font-weight: bold;
-}
+button {background:#f5c542;font-weight:bold}
 .result {
-  margin-top: 20px;
-  padding: 15px;
-  background: #263746;
-  border-radius: 10px;
+  background:#263746;padding:15px;
+  border-radius:10px;margin-top:15px;
+  line-height:1.8;overflow-wrap:anywhere;
 }
+.small {color:#b8c5d1;font-size:13px}
 </style>
 </head>
 <body>
 <div class="container">
-<h1>🥇 Gold Forex Trading Bot</h1>
-<p>Trading analysis dashboard</p>
 
-<label>Select Market</label><br>
+<h1>🥇 Gold Forex Trading Bot</h1>
+<p style="text-align:center">Trading Analysis Dashboard</p>
+
+<h3>1. Select Market</h3>
 <select id="market">
-<option>XAUUSD (Gold)</option>
+<option>XAUUSD - Gold</option>
 <option>EURUSD</option>
 <option>GBPUSD</option>
 <option>USDJPY</option>
-<option>XAGUSD (Silver)</option>
+<option>USDCHF</option>
+<option>AUDUSD</option>
+<option>USDCAD</option>
+<option>NZDUSD</option>
+<option>XAGUSD - Silver</option>
 <option>BTCUSD</option>
 <option>NAS100</option>
 <option>US30</option>
 <option>SPX500</option>
 </select>
 
-<h3>Account Balance ($)</h3>
+<h3>2. Enter Chart Information</h3>
+<label>Current market price</label>
+<input id="price" type="number" step="any" placeholder="Enter current price">
+
+<label>EMA 20</label>
+<input id="ema20" type="number" step="any" placeholder="Enter EMA 20">
+
+<label>EMA 50</label>
+<input id="ema50" type="number" step="any" placeholder="Enter EMA 50">
+
+<label>RSI (14)</label>
+<input id="rsi" type="number" step="any" placeholder="Enter RSI between 0 and 100">
+
+<label>ATR (14) - price units</label>
+<input id="atr" type="number" step="any" placeholder="Enter ATR value">
+
+<h3>3. Risk Management</h3>
+<label>Account balance ($)</label>
 <input id="balance" type="number" value="10">
 
-<h3>Risk Per Trade (%)</h3>
+<label>Risk percentage</label>
 <input id="risk" type="number" value="1">
 
-<br>
-<button onclick="calculate()">Calculate Risk</button>
+<button onclick="analyse()">ANALYSE MARKET</button>
 
 <div class="result" id="result">
-Your trading information will appear here.
+Your trading signal will appear here.
 </div>
 
-<p>BUY and SELL signals and MT5 automation will be added in later stages.</p>
+<p class="small">
+Signals are based on manually entered indicator values.
+This version does not receive live market prices or execute MT5 trades.
+Always verify signals before trading.
+</p>
+
 </div>
 
 <script>
-function calculate() {
+function analyse() {
+ const market = document.getElementById("market").value;
+ const price = Number(document.getElementById("price").value);
+ const ema20 = Number(document.getElementById("ema20").value);
+ const ema50 = Number(document.getElementById("ema50").value);
+ const rsi = Number(document.getElementById("rsi").value);
+ const atr = Number(document.getElementById("atr").value);
  const balance = Number(document.getElementById("balance").value);
  const risk = Number(document.getElementById("risk").value);
+ const result = document.getElementById("result");
 
- if (balance <= 0 || risk <= 0 || risk > 100) {
-   document.getElementById("result").innerText =
-   "Enter valid balance and risk.";
+ if (![price,ema20,ema50,rsi,atr,balance,risk].every(Number.isFinite)
+ || price<=0 || ema20<=0 || ema50<=0 || atr<=0
+ || rsi<0 || rsi>100 || balance<=0 || risk<=0 || risk>1) {
+   result.innerHTML = "Please enter valid values. Risk is limited to 1% in this version.";
    return;
  }
 
- const amount = balance * risk / 100;
+ let signal = "WAIT";
+ let reason = "The indicators do not show a sufficiently clear setup.";
 
- document.getElementById("result").innerHTML =
- "Market: " + document.getElementById("market").value +
- "<br>Account Balance: $" + balance.toFixed(2) +
- "<br>Risk Amount: $" + amount.toFixed(2);
+ if (price > ema20 && ema20 > ema50 && rsi >= 50 && rsi <= 70) {
+   signal = "BUY";
+   reason = "Price is above both EMAs, EMA 20 is above EMA 50, and RSI supports upward momentum.";
+ }
+ else if (price < ema20 && ema20 < ema50 && rsi >= 30 && rsi <= 50) {
+   signal = "SELL";
+   reason = "Price is below both EMAs, EMA 20 is below EMA 50, and RSI supports downward momentum.";
+ }
+
+ const riskMoney = balance * risk / 100;
+ const stopDistance = atr * 1.5;
+ const targetDistance = stopDistance * 2;
+
+ let details = "";
+
+ if (signal !== "WAIT") {
+   const sl = signal === "BUY"
+     ? price - stopDistance : price + stopDistance;
+   const tp = signal === "BUY"
+     ? price + targetDistance : price - targetDistance;
+
+   details = `
+   <br>Entry reference: ${price}
+   <br>Stop Loss: ${sl.toFixed(5)}
+   <br>Take Profit: ${tp.toFixed(5)}
+   <br>Stop distance: ${stopDistance.toFixed(5)}
+   <br>Target distance: ${targetDistance.toFixed(5)}
+   `;
+ }
+
+ result.innerHTML = `
+ <h2>${signal}</h2>
+ <b>Market:</b> ${market}<br>
+ <b>Analysis:</b> ${reason}
+ ${details}
+ <hr>
+ <b>Account balance:</b> $${balance.toFixed(2)}<br>
+ <b>Risk:</b> ${risk}%<br>
+ <b>Maximum planned loss:</b> $${riskMoney.toFixed(2)}
+ <br><br>
+ <b>Risk/Reward:</b> 1:2
+ <br><br>
+ <b>Important:</b> Confirm the setup on your MT5 chart before trading.
+ `;
 }
 </script>
 </body>
